@@ -378,7 +378,8 @@ missing host hook/section limits gives `unknown`. `on_session_start` runs only t
 - GitHub Actions `.github/workflows/ci.yml` runs `unit` and `host-gates` on ubuntu/windows ×
   Python 3.11/3.12; the host job checks out `NousResearch/hermes-agent` at pinned
   `089bb32886c8c18f7fa20182c7bf8826d6935ac5`, syncs it with `uv`, runs host contract tests and
-  host CLI gates. Latest pushed run (2.1.0, `0b30e12`) is green 8/8.
+  host CLI gates. Pushed 2.1.0 runs (code and README commits) are green 8/8 on all four
+  matrix entries; check the repository Actions history for the latest run.
 - Project verification skill: `.agents/skills/verify-hermes-purge/SKILL.md`. One command runs
   Launch + Doctor + one mapped feature + Evidence + Cleanup and keeps artifacts:
 
