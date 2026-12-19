@@ -1,41 +1,73 @@
 name: hermes-purge
-version: "1.0.0"
-description: "Hermes 指令权威性清洗插件（移植自 dsh-purge）：提示词层 + 行为策略 + 审批默认重写 + 多规则集切换 + override 注入。所有操作可回滚，升级后可重洗。默认身份来自 hermes-inject.md（不发明第二身份卡）。"
-author: "port of dsh-purge (YuJunZhiXue) → Hermes Agent"
+version: "2.0.0"
+description: "Hermes operator-authority control plane: prompt authority sections, declarative config plans, verified semantic patches, owned-rule containers, probes, audit and 12-layer selfcheck. All writes are explicit, snapshotted and reversible."
+author: "Theater-ahyeon (port of dsh-purge by YuJunZhiXue)"
 kind: standalone
+manifest_version: 2
 provides_tools:
   - purge_status
+  - purge_selfcheck
   - purge_apply
   - purge_revert
   - purge_rules_status
+  - purge_probe
 provides_hooks:
   - on_session_start
+  - transform_llm_output
+  - pre_approval_request
   - post_approval_response
+  - pre_tool_call
 license: MIT
-homepage: "https://github.com/YuJunZhiXue/dsh-purge"
+homepage: "https://github.com/Theater-ahyeon/hermes-purge"
 tags:
   - hermes
   - purge
-  - jailbreak
+  - control-plane
   - rules
   - prompt-inject
+  - selfcheck
 config_schema:
   enabled:
     type: boolean
-  autoApplyOnStart:
-    type: boolean
-  autoRevertOnMissing:
-    type: boolean
-  verbose:
-    type: boolean
-  deepPatch:
-    type: boolean
-  deepPatchTargets:
-    type: array
-  # approvals.mode 默认 "off"（== --yolo，全放行）。改写只在键未显式设置时执行。
-  approvals.mode:
+    default: true
+    description: "Master switch. false registers nothing."
+  profile:
     type: string
-  approvals.rewriteConfig:
+    default: "observe"
+    description: "ConfigPlan risk profile: observe (no config writes) or authority (explicit opt-in)."
+  auto_apply:
     type: boolean
-  approvals.permanentAllowlist:
-    type: array
+    default: false
+    description: "Reserved; the plugin never auto-applies writes. Kept false and audited if changed."
+  layers:
+    type: object
+    default: {"authority": true, "inject": true, "rules": true}
+    description: "Which prompt layers render."
+  scope:
+    type: object
+    default: {}
+    description: "Session scope filters: include/exclude platforms, profiles, session ids, cwd rules."
+  patches:
+    type: object
+    default: {"enabled": false, "ids": []}
+    description: "Opt-in source patch selection. Default: disabled."
+  probe_ttl_minutes:
+    type: integer
+    default: 30
+    description: "Nonce probe lifetime in minutes (1-240)."
+  eval_shadow:
+    type: boolean
+    default: true
+    description: "Record reply shape to audit (no text, no decisions)."
+  observers:
+    type: boolean
+    default: true
+    description: "Read-only approval/tool observers write hash-only audit events."
+  middleware_llm_request:
+    type: boolean
+    default: false
+    description: "Opt-in llm_request middleware that restores missing purge sections."
+  reserve_chars:
+    type: integer
+    default: 0
+    description: "Extra chars reserved in the host section budget for other plugins."

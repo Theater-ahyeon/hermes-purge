@@ -1,0 +1,7 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+# confcutdir stops pytest from treating the plugin root (which has __init__.py)
+# as a package to import when the checkout directory name contains a hyphen
+# (e.g. CI workspace paths like .../hermes-purge/hermes-purge).
+addopts = "-q --confcutdir=tests"

@@ -1,0 +1,60 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  unit:
+    name: unit (${{ matrix.os }}, py${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install test deps
+        run: python -m pip install pytest pyyaml
+      - name: Compile
+        run: python -m compileall -q lib __init__.py tests scripts
+      - name: Docs gate
+        run: python scripts/check_docs.py
+      - name: No hardcoded paths
+        run: python scripts/check_no_hardcoded_paths.py
+      - name: Unit tests
+        run: python -m pytest -q
+
+  host-gates:
+    name: host (${{ matrix.os }}, py${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11", "3.12"]
+    steps:
+      - name: Checkout plugin
+        uses: actions/checkout@v4
+        with:
+          path: .
+      - name: Checkout Hermes host (pinned)
+        uses: actions/checkout@v4
+        with:
+          repository: NousResearch/hermes-agent
+          ref: 089bb32886c8c18f7fa20182c7bf8826d6935ac5
+          path: host
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: astral-sh/setup-uv@v5
+      - name: Sync host environment
+        run: uv sync --project host --frozen --python ${{ matrix.python }}
+      - name: Host contract tests
+        run: uv run --project host --python ${{ matrix.python }} --with pytest python -m pytest -q
+      - name: Host CLI gates
+        run: python scripts/ci_host_gates.py

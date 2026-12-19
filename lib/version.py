@@ -1,0 +1,3 @@
+PLUGIN_NAME = "hermes-purge"
+PLUGIN_VERSION = "2.0.0"
+SCHEMA_VERSION = 2
