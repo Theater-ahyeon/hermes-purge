@@ -21,6 +21,36 @@ content-addressed backups, and a 12-layer selfcheck.
 
 ---
 
+<!-- theater-ahyeon-readme-refresh: 2026-12-19 -->
+
+## At a glance
+
+Hermes 指令权威性清洗插件（移植自 dsh-purge）：提示词层 + 行为策略 + 审批默认重写 + 多规则集切换，全部可回滚
+
+| | |
+| --- | --- |
+| Primary technology | Python |
+| Default branch | `main` |
+| Local start | `python -m pip install -e .` |
+
+### Repository map
+
+```text
+__init__.py
+after-install.md
+AGENTS.md
+CHANGELOG.md
+docs/
+eval/
+lib/
+LICENSE
+```
+
+### Documentation
+
+Continue with [docs/](docs/), [LICENSE](LICENSE).
+
+---
 ## Why hermes-purge?
 
 Hermes Agent already exposes great extension points, but the operator-facing pieces are spread
