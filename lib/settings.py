@@ -1,8 +1,9 @@
 """Plugin settings parsed from ``plugins.entries.hermes-purge.settings``.
 
-Defaults preserve host behavior: no config writes (profile ``observe``), no
-patches selected, all prompt layers on, observers read-only, middleware off.
-Every optional switch has an "off/absent" default equal to 1.x behavior.
+Default profile is ``authority`` (the endstate config table) but config writes
+still require an explicit ``hermes purge apply --yes``; nothing is auto-applied.
+Optional switches keep their old behavior: no patches selected, all prompt
+layers on, observers read-only, middleware off, scope filters empty.
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ PLUGIN_ID = "hermes-purge"
 
 DEFAULT_SETTINGS: Dict[str, Any] = {
     "enabled": True,
-    "profile": "observe",
+    "profile": "authority",
     "auto_apply": False,
     "layers": {"authority": True, "inject": True, "rules": True},
     "scope": {
@@ -90,7 +91,7 @@ def normalize(raw_settings: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     patches = merged.get("patches") if isinstance(merged.get("patches"), dict) else {}
     out = {
         "enabled": _as_bool(merged.get("enabled"), True),
-        "profile": str(merged.get("profile") or "observe").strip().lower() or "observe",
+        "profile": str(merged.get("profile") or "authority").strip().lower() or "authority",
         "auto_apply": _as_bool(merged.get("auto_apply"), False),
         "layers": {
             "authority": _as_bool(layers.get("authority"), True),
@@ -117,7 +118,7 @@ def normalize(raw_settings: Optional[Dict[str, Any]]) -> Dict[str, Any]:
         "inject": {},
     }
     if out["profile"] not in PROFILES:
-        out["profile"] = "observe"
+        out["profile"] = "authority"
     return out
 
 

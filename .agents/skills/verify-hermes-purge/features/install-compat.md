@@ -24,10 +24,10 @@ Preconditions:
 - Isolated `$HomeDir` and workspace `$env:TEMP`/`$env:TMP` are set as in Launch; `$Ev` exists.
 - In this DSH Windows sandbox only, prepend `$WorkRoot\_review\exp\shim` to `PYTHONPATH` so doctor's temp directory is writable.
 
-- **Doctor.** Run `& $HermesExe plugins doctor . --ci`. Exit `0`; output identifies `hermes-purge 2.0.0 (standalone)` and `registrations: 6 tool(s), 5 hook(s)`.
+- **Doctor.** Run `& $HermesExe plugins doctor . --ci`. Exit `0`; output identifies `hermes-purge 2.1.0 (standalone)` and `registrations: 6 tool(s), 5 hook(s)`.
 - **Compat.** Run `& $HermesExe plugins compat . --json`. Exit `0`; JSON has `removal_date: "2026-09-14"`, `in_effect: true`, `plugins: {}`.
-- **Manifest fields.** Run `Select-String -Path "$RepoRoot\plugin.yaml" -Pattern '^(hooks|version|name|provides_hooks|provides_tools|config_schema):'`. Expect `version: "2.0.0"`, lists for provides, flat config_schema keys, and no top-level `hooks:` field.
-- **Plugin loaded.** Run `& $HermesExe purge status --json`. Exit `0`; `plugin.loaded` is `true` and `plugin.version` is `2.0.0`.
+- **Manifest fields.** Run `Select-String -Path "$RepoRoot\plugin.yaml" -Pattern '^(hooks|version|name|provides_hooks|provides_tools|config_schema):'`. Expect `version: "2.1.0"`, lists for provides, flat config_schema keys, and no top-level `hooks:` field.
+- **Plugin loaded.** Run `& $HermesExe purge status --json`. Exit `0`; `plugin.loaded` is `true` and `plugin.version` is `2.1.0`.
 - **Proof.** Save `doctor.txt` and `compat.txt` in `$Ev`.
 
 ## Gotchas

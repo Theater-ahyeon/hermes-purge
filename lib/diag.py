@@ -189,7 +189,7 @@ class Diag:
                                f"dead key(s) present: {', '.join(dead)} (host ignores them)",
                                "hermes purge plan --json; remove the legacy key manually",
                                applied=0, required=1)
-        detail = f"config readable; schema ok; profile={self.settings.get('profile', 'observe')}"
+        detail = f"config readable; schema ok; profile={self.settings.get('profile', 'authority')}"
         if managed:
             detail += "; managed scope active (writes refused)"
         return self._layer("config", "配置计划", "ok", detail)

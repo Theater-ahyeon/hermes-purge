@@ -120,7 +120,7 @@ def status_payload(rt: Any) -> Dict[str, Any]:
         "settings": rt.settings,
         "config": {"path": str(rt.host.config_api().path()),
                    "managed": facts.managed_config,
-                   "profile": rt.settings.get("profile", "observe")},
+                   "profile": rt.settings.get("profile", "authority")},
         "inject": rt.prompt.state(profile=facts.profile),
         "sections": sections,
         "rules": rt.rules.status(),
@@ -306,16 +306,20 @@ def _cmd_doctor(rt: Any, args: Any) -> int:
 
 def _cmd_plan(rt: Any, args: Any) -> int:
     profile = (getattr(args, "preset", None) or getattr(args, "profile", None)
-               or rt.settings.get("profile", "observe"))
+               or rt.settings.get("profile", "authority"))
     plan = rt.plan.plan(profile=profile)
     _print(rt, args, plan.to_dict(), render_plan(plan.to_dict()))
     return EXIT_OK
 
 
 def _cmd_apply(rt: Any, args: Any) -> int:
+    explicit_preset = bool(getattr(args, "preset", None) or getattr(args, "profile", None))
     profile = (getattr(args, "preset", None) or getattr(args, "profile", None)
-               or rt.settings.get("profile", "observe"))
+               or rt.settings.get("profile", "authority"))
     ids = _parse_ids(args.ids) if args.ids is not None else settings_mod.selected_patch_ids(rt.settings)
+    # --ids without an explicit --preset is a patch-only operation; do not
+    # rewrite config as a side effect of applying a named patch.
+    run_config = args.ids is None or explicit_preset
     if not args.dry_run and not args.yes:
         payload = {"status": "confirmation_required", "profile": profile, "ids": ids,
                    "hint": "re-run with --yes to write; preview with --dry-run"}
@@ -323,7 +327,10 @@ def _cmd_apply(rt: Any, args: Any) -> int:
 
     plan = rt.plan.plan(profile=profile)
     config_result: Dict[str, Any]
-    if plan.rejects and not args.dry_run:
+    if not run_config:
+        config_result = {"status": "noop", "writes": [], "verified": True,
+                         "skipped": "patch-only apply (--ids without --preset)"}
+    elif plan.rejects and not args.dry_run:
         config_result = {"status": "error", "error": "plan_has_rejected_keys",
                          "rejects": [e.to_dict() for e in plan.rejects]}
     elif args.dry_run:
@@ -654,7 +661,7 @@ def slash_purge(raw_args: str, rt: Any) -> str:
         report = rt.diag.selfcheck(write_cache=False)
         return rt.diag.render(report, "text")
     if sub in ("plan",):
-        plan = rt.plan.plan(profile=rt.settings.get("profile", "observe"))
+        plan = rt.plan.plan(profile=rt.settings.get("profile", "authority"))
         return render_plan(plan.to_dict())
     if sub in ("apply", "a"):
         confirm = "--yes" in rest or "yes" in rest
@@ -777,15 +784,21 @@ def tool_handlers(rt: Any) -> Dict[str, Dict[str, Any]]:
         ids = args.get("ids")
         if isinstance(ids, str):
             ids = _parse_ids(ids)
-        profile = args.get("profile") or rt.settings.get("profile", "observe")
+        profile_arg = args.get("profile")
+        profile = profile_arg or rt.settings.get("profile", "authority")
+        run_config = (not ids) or bool(profile_arg)
         plan = rt.plan.plan(profile=profile)
         if not confirm:
             return _j({"status": "confirmation_required",
                        "plan": plan.to_dict(),
                        "patch_preview": rt.patchbook.apply(ids, dry_run=True) if ids else None,
                        "hint": "call again with confirm=true to write"})
-        payload = {"config": rt.plan.apply(plan, dry_run=False,
-                                           probes=ConfigPlan.default_probes(plan)) if plan.writes else {"status": "noop"},
+        config_payload = {"status": "noop", "skipped": "patch-only apply"}
+        if run_config:
+            config_payload = (rt.plan.apply(plan, dry_run=False,
+                                            probes=ConfigPlan.default_probes(plan))
+                              if plan.writes else {"status": "noop"})
+        payload = {"config": config_payload,
                    "patches": rt.patchbook.apply(ids) if ids else {"status": "noop"}}
         payload["status"] = ("error" if any(v.get("status") == "error" for v in payload.values())
                              else "applied" if any(v.get("status") == "applied" for v in payload.values())

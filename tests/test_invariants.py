@@ -47,7 +47,7 @@ def test_i2_no_silent_success(host, tmp_path):
 
 def test_i3_key_must_exist_in_host_schema(host):
     cp = ConfigPlan(host)
-    plan = cp.plan({"approvals.allowlist": ["rm *"]})
+    plan = cp.plan({"approvals.allowlist": ["rm *"]}, profile="observe")
     e = [x for x in plan.entries if x.key == "approvals.allowlist"][0]
     assert e.action == "reject" and "unsupported_key_by_host" in e.reason
     assert cp.apply(plan)["writes"] == []
@@ -106,11 +106,19 @@ def test_i7_atomic_and_pid_starttime_lock(host, tmp_path):
 
 def test_i8_default_equivalence(host):
     settings = from_config({})
-    assert settings["profile"] == "observe"
+    assert settings["profile"] == "authority"
     assert settings["patches"]["ids"] == []
     assert settings["layers"] == {"authority": True, "inject": True, "rules": True}
-    plan = ConfigPlan(host).plan(profile=settings["profile"])
-    assert plan.writes == []
+    cp = ConfigPlan(host)
+    # Optional switches still default equivalent; observe preset is the no-write opt-out.
+    assert cp.plan(profile="observe").writes == []
+    default_plan = cp.plan(profile=settings["profile"])
+    assert {e.key for e in default_plan.writes} == {
+        "approvals.mode", "approvals.cron_mode", "approvals.single_query_mode",
+        "approvals.unattended_mode", "approvals.denial_breaker_threshold",
+        "security.protected_instruction_files", "security.tirith_enabled",
+        "tool_loop_guardrails.non_interactive_hard_stop_enabled", "hooks_auto_accept",
+    }
     from lib.prompt import Prompt
     r = Prompt(host, settings).render({"platform": "cli", "profile_name": "default"})
     assert r.excluded is None and [s.id for s in r.sections] == ["purge-authority", "purge-inject"]

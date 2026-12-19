@@ -100,7 +100,7 @@ class Entry:
 @dataclass
 class Plan:
     entries: List[Entry] = field(default_factory=list)
-    profile: str = "observe"
+    profile: str = "authority"
     host_facts: Dict[str, Any] = field(default_factory=dict)
     config_path: str = ""
     managed: Optional[bool] = None
@@ -168,7 +168,7 @@ class ConfigPlan:
         raw = self.api.read_raw()
         merged = self.api.read_merged()
         managed = self.api.is_managed()
-        conf_profile = profile or "observe"
+        conf_profile = profile or "authority"
         desired_map = dict(PROFILES.get(conf_profile, {}))
         if desired:
             desired_map.update({k: v for k, v in desired.items() if v is not _MISSING})

@@ -1,5 +1,24 @@
 # Changelog
 
+## [2.1.0] - 2026-12-19
+
+Closes the open operator decisions from 2.0.0 and ships the end-state defaults.
+See `docs/releases/2.1.0.md`.
+
+### Changed
+
+- Default ConfigPlan profile is now `authority` (end-state table: approvals off, unattended
+  approve, breaker 0, protected instruction files/tirith off, long-task guardrails off,
+  hooks auto-accept on); `--preset observe` remains the no-write opt-out. Apply still requires
+  explicit `--yes`; nothing auto-applies and explicit user values remain `explicit-keep`.
+- `apply --ids …` without `--preset` is patch-only (no config side effect); apply without
+  `--ids` or with `--preset` applies the config profile.
+- Default `presets/default-inject.md` replaced with neutral operator-authority text (1006
+  chars); old aggressive preset removed.
+- `p1` remains opt-in; CLI naming stays; dashboard/i18n deferred; dsh-purge parity stays core
+  control plane.
+- `docs/config-keys.md` records all settled decisions; README/after-install/skill updated.
+
 ## [2.0.0] - 2026-12-19
 
 Complete rebuild from "runs" to a control-plane end state. See `docs/releases/2.0.0.md`.

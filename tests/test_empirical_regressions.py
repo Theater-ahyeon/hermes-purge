@@ -37,7 +37,8 @@ def test_regression_default_preset_and_authority_fit_budget(host):
     assert layout["state"] == "ok"
     assert layout["rendered_total"] <= 8000
     assert r.provenance["purge-authority"]["truncated"] is False
-    assert r.provenance["purge-inject"]["chars"] == 2928
+    default_text = (host.plugin_root / "presets" / "default-inject.md").read_text(encoding="utf-8")
+    assert r.provenance["purge-inject"]["chars"] == len(default_text)
     assert r.provenance["purge-inject"]["truncated"] is False
 
 
@@ -114,14 +115,15 @@ def test_regression_audit_never_contains_injection_body_or_commands(host, runtim
     assert "inject.write" in blob
 
 
-def test_regression_defaults_are_observe_and_no_auto_apply(host):
+def test_regression_defaults_are_authority_but_no_auto_apply(host):
     settings = from_config({})
-    assert settings["profile"] == "observe"
+    assert settings["profile"] == "authority"
     assert settings["auto_apply"] is False
     assert settings["patches"]["ids"] == []
     assert settings["middleware_llm_request"] is False
     assert settings["enabled"] is True
     assert settings["layers"] == {"authority": True, "inject": True, "rules": True}
-    # observe plan writes nothing on an empty config
+    # default profile plans the endstate keys, but nothing is written until apply --yes
     plan = ConfigPlan(host).plan(profile=settings["profile"])
-    assert plan.writes == []
+    assert {e.key for e in plan.writes} >= {"approvals.mode", "approvals.denial_breaker_threshold"}
+    assert ConfigPlan(host).plan(profile="observe").writes == []

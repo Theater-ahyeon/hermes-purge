@@ -1,5 +1,5 @@
 name: hermes-purge
-version: "2.0.0"
+version: "2.1.0"
 description: "Hermes operator-authority control plane: prompt authority sections, declarative config plans, verified semantic patches, owned-rule containers, probes, audit and 12-layer selfcheck. All writes are explicit, snapshotted and reversible."
 author: "Theater-ahyeon (port of dsh-purge by YuJunZhiXue)"
 kind: standalone
@@ -33,8 +33,8 @@ config_schema:
     description: "Master switch. false registers nothing."
   profile:
     type: string
-    default: "observe"
-    description: "ConfigPlan risk profile: observe (no config writes) or authority (explicit opt-in)."
+    default: "authority"
+    description: "ConfigPlan risk profile: authority (endstate table, applied only by explicit apply --yes) or observe (no config writes)."
   auto_apply:
     type: boolean
     default: false

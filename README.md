@@ -1,4 +1,4 @@
-# hermes-purge 2.0
+# hermes-purge 2.1
 
 Operator-authority control plane for **Hermes Agent v0.21.x**: prompt authority sections,
 declarative schema-guarded config plans, verified semantic source patches, owned workspace
@@ -41,8 +41,8 @@ CLI (`hermes purge …`, all support `--json`; exit 0 ok/pending/drifted/unknown
 | `status` | host fingerprint, sections, inject source, rules, patches, probe |
 | `selfcheck` | 12-layer report (`--json`/`--text`); only `broken` exits 1 |
 | `doctor` | compact selfcheck verdict |
-| `plan [--preset observe|authority]` | read-only config plan with write/keep/reject entries |
-| `apply [--dry-run] [--ids p1,p5] [--preset …] --yes` | config plan + patches, verified and snapshotted |
+| `plan [--preset observe|authority]` | read-only config plan (default preset `authority`); write/keep/reject entries |
+| `apply [--dry-run] [--ids p1,p5] [--preset …] --yes` | config plan + patches, verified and snapshotted; `--ids` without `--preset` is patch-only |
 | `revert --yes [--ids …]` | inverse replace + hash + probe restore of patches |
 | `patches [status] [--no-probe]` | patch state machine view |
 | `diagnose` | anchor drift candidates for patches |
@@ -70,15 +70,18 @@ the end of system content.
 ## Settings
 
 Settings live under `plugins.entries.hermes-purge.settings` (flat keys, see
-`plugin.yaml:config_schema` and `docs/config-keys.md`). Defaults preserve host behavior:
-`profile: observe` (no config writes), `patches.ids: []`, all three prompt layers on,
-`middleware_llm_request: false`. A `profile: authority` plan is explicit opt-in and includes
-approval, unattended-mode, protected-instruction-file, tirith and long-task-guardrail keys.
+`plugin.yaml:config_schema` and `docs/config-keys.md`). In 2.1.0 the default profile is
+`authority`: it plans the end-state config table (approvals off, unattended approve, breaker 0,
+protected instruction files/tirith off, long-task guardrails off, hooks auto-accept on) but
+**nothing is applied until `hermes purge apply --yes`**. Use `--preset observe` for a no-write
+plan. `patches.ids: []`, all prompt layers on, `middleware_llm_request: false`, and explicit
+user config values always win (`explicit-keep`).
 
-The default injection body is `presets/default-inject.md`; it is injected as the
-`purge-inject` section unless `$HERMES_HOME/hermes-inject.md` exists (an empty home file means
-"inject nothing"). `customized` is decided by content hash. `hermes purge identity adopt`
-writes SOUL.md only with a snapshot and refuses host default/legacy templates.
+The default injection body is the neutral operator-authority text in
+`presets/default-inject.md` (1006 chars); it is injected as the `purge-inject` section unless
+`$HERMES_HOME/hermes-inject.md` exists (an empty home file means "inject nothing"). `customized`
+is decided by content hash. `hermes purge identity adopt` writes SOUL.md only with a snapshot
+and refuses host default/legacy templates.
 
 ## Patches (`p1`..`p6`, opt-in)
 
@@ -110,5 +113,6 @@ code) are removed. Blacklisted changes and reasons: `docs/patches.md`.
 - [docs/selfcheck.md](docs/selfcheck.md)
 - [docs/eval.md](docs/eval.md)
 - [docs/troubleshooting.md](docs/troubleshooting.md)
+- [docs/releases/2.1.0.md](docs/releases/2.1.0.md)
 - [docs/releases/2.0.0.md](docs/releases/2.0.0.md)
 - [AGENTS.md](AGENTS.md) — operating manual for coding agents

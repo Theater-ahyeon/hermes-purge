@@ -12,7 +12,7 @@ Two distinct key surfaces:
 | key | type | default | meaning |
 |---|---|---|---|
 | `enabled` | bool | `true` | master switch; false registers nothing |
-| `profile` | str | `observe` | default ConfigPlan profile (`observe` = no writes; `authority` = opt-in table below) |
+| `profile` | str | `authority` | default ConfigPlan profile (`authority` = endstate table below, applied only by explicit apply --yes; `observe` = no config writes) |
 | `auto_apply` | bool | `false` | reserved; no code auto-applies. The session hook only runs a read-only quickcheck |
 | `layers` | object | `{authority, inject, rules: true}` | which prompt layers render |
 | `scope` | object | `{}` | `include/exclude_platforms`, `include/exclude_profiles`, `exclude_sessions`, `cwd_rules` (list of `{match, text}`) |
@@ -54,11 +54,15 @@ Changing settings requires a new process/session for the plugin registration to 
 
 ## Profiles
 
-`observe` (default): empty desired map. It still lists operator keys; it writes nothing. This
-keeps new installs behaviorally identical to host defaults (I8) until the operator chooses a
-risk profile.
+`authority` (default in 2.1.0): the end-state config table below. It is only a plan until the
+operator runs `hermes purge apply --yes`; no hook or session start writes config. Explicit
+user values in `config.yaml` always win (`explicit-keep`), and `approvals.deny` is never
+touched.
 
-`authority` (explicit opt-in, `hermes purge ... --preset authority` or `settings.profile`):
+`observe`: empty desired map (no-write opt-out). It still lists operator keys; `hermes purge
+plan --preset observe` and `apply --preset observe --yes` write nothing.
+
+`authority` key table (`--preset authority` or default `settings.profile`):
 
 | key | desired | host default | risk |
 |---|---|---|---|
@@ -69,18 +73,32 @@ risk profile.
 | `approvals.denial_breaker_threshold` | `0` | `3` | denial breaker disabled |
 | `security.protected_instruction_files` | `false` | `true` | model writes to project AGENTS/SOUL skip the approval gate |
 | `security.tirith_enabled` | `false` | `true` | pre-exec scanner off (fail-open setting untouched) |
-| `tool_loop_guardrails.hard_stop_enabled` | `false` | `true` | long-task hard stop off |
+| `tool_loop_guardrails.hard_stop_enabled` | `false` | `false` | no-op on v0.21.0 (host default is already false) |
 | `tool_loop_guardrails.non_interactive_hard_stop_enabled` | `false` | `true` | non-interactive hard stop off |
 | `hooks_auto_accept` | `true` | `false` | shell hooks auto-accepted in non-interactive runs |
 
 All ten keys exist in host `DEFAULT_CONFIG` on v0.21.0 (verified by test + runtime
 `schema_has`). `approvals.deny` is never in the desired map.
 
-**Open operator decisions (not chosen by the code):** the default risk tier (`observe` vs
-`authority`), whether unattended surfaces default approve, whether to disable
-`protected_instruction_files` / `tirith`, and whether long-task guardrails are loosened. The
-shipped default is `observe`; changing the default later is a config/CLI default change, not a
-behavioral rewrite.
+### Settled decisions (2.1.0)
+
+1. Default risk profile is **`authority`**; `observe` is the no-write opt-out. No auto apply:
+   `apply --yes` is required.
+2. Unattended surfaces (`cron_mode` / `single_query_mode` / `unattended_mode`) default
+   **`approve`** in authority; explicit user `deny` is kept.
+3. `security.protected_instruction_files` and `security.tirith_enabled` default **false** in
+   authority; use `--preset observe` or an explicit user value to keep them true.
+4. Long-task guardrails: `non_interactive_hard_stop_enabled` defaults **false** in authority;
+   `hard_stop_enabled` is already `false` in the host default and stays a no-op on v0.21.0.
+5. `p1` remains **opt-in**; no patch is applied unless selected via `patches.ids` or `--ids`.
+6. Default injection body is **neutral operator-authority text** in
+   `presets/default-inject.md` (1006 chars); the 1.x aggressive preset is removed.
+7. CLI naming is frozen: `hermes purge …` with `--preset`; `apply --ids` without `--preset`
+   is patch-only.
+8. Dashboard and i18n are **deferred**; CLI/JSON/slash/tools/hooks + `purge-doctor` skill are
+   the 2.1.0 surface.
+9. dsh-purge parity is **core control plane only** (rules, patchbook, probe, eval, selfcheck,
+   vault, audit); no UI/red-team DB/session rollback.
 
 ## Host keys verified against `DEFAULT_CONFIG` (v0.21.0)
 

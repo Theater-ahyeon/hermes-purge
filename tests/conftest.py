@@ -54,7 +54,7 @@ SAMPLE_SCHEMA: Dict[str, Any] = {
         "allow_private_urls": False,
     },
     "tool_loop_guardrails": {
-        "hard_stop_enabled": True,
+        "hard_stop_enabled": False,
         "non_interactive_hard_stop_enabled": True,
         "loop_caps": {"max_web_searches": 10, "max_subagents": 5},
     },

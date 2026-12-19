@@ -70,6 +70,9 @@ aggregate inside `system_prompt` and the `volatile` tier:
 `selfcheck` layers record `prompt_size_system_chars` and
 `prompt_size_plugin_sections_accounted: false`; they never treat prompt-size as per-plugin
 proof. To measure our sections, use `Host.section_framing` / `Budget` directly.
+The X1 numbers above were measured with the 1.x default preset (2928 chars). In 2.1.0 the
+built-in default is the neutral operator-authority preset (1006 chars); it still fits the
+same budget formula and host limits.
 
 ## Prompt section persistence and middleware (X7)
 

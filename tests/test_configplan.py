@@ -20,7 +20,7 @@ def test_plan_observe_writes_nothing_and_lists_operator_keys(host):
 
 def test_plan_rejects_dead_allowlist_key(host):
     cp = ConfigPlan(host)
-    plan = cp.plan({"approvals.allowlist": ["rm *"]})
+    plan = cp.plan({"approvals.allowlist": ["rm *"]}, profile="observe")
     e = [x for x in plan.entries if x.key == "approvals.allowlist"][0]
     assert e.action == "reject" and "unsupported_key_by_host" in e.reason
     assert plan.writes == []

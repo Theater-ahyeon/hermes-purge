@@ -93,7 +93,7 @@ def test_cli_status_plan_apply_dry_run_and_confirmation(runtime, capsys):
     code, out = _capture(surfaces._cmd_status, runtime, argparse.Namespace(json=True))
     assert code == 0 and json.loads(out)["plugin"]["name"] == "hermes-purge"
     code, out = _capture(surfaces._cmd_plan, runtime, argparse.Namespace(json=True, profile=None))
-    assert code == 0 and json.loads(out)["profile"] == "observe"
+    assert code == 0 and json.loads(out)["profile"] == "authority"
     code, out = _capture(surfaces._cmd_apply, runtime, argparse.Namespace(
         json=True, dry_run=True, ids=None, profile=None, yes=False, skip_probes=False))
     assert code == 0 and json.loads(out)["status"] == "dry_run"
