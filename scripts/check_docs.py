@@ -112,6 +112,42 @@ def main() -> int:
         if phrase not in docs_blob:
             _fail(problems, f"docs missing required boundary phrase: {phrase!r}")
 
+    # Project-local verification skill contract (create-verification-skill).
+    skill_dir = ROOT / ".agents" / "skills" / "verify-hermes-purge"
+    skill_md = skill_dir / "SKILL.md"
+    if not skill_md.is_file():
+        _fail(problems, "missing verification skill: .agents/skills/verify-hermes-purge/SKILL.md")
+    else:
+        text = skill_md.read_text(encoding="utf-8")
+        if not text.startswith("---\n") or "\nname: verify-hermes-purge\n" not in text:
+            _fail(problems, "verification SKILL.md must start with frontmatter naming verify-hermes-purge")
+        headings = ["## Launch", "## Doctor", "## Drive", "## Evidence", "## Cleanup", "## Helpers"]
+        positions = [text.find(h) for h in headings]
+        if any(p < 0 for p in positions) or positions != sorted(positions):
+            _fail(problems, f"verification SKILL.md must contain ordered sections: {headings}")
+        for helper in ("prepare_home.py", "verify_smoke.py"):
+            if not (skill_dir / "scripts" / helper).is_file():
+                _fail(problems, f"verification helper missing: {helper}")
+            if helper not in text:
+                _fail(problems, f"verification SKILL.md does not invoke helper: {helper}")
+    features_dir = skill_dir / "features"
+    if not (features_dir / "README.md").is_file():
+        _fail(problems, "verification feature map missing README.md")
+    else:
+        for feat in sorted(features_dir.glob("*.md")):
+            if feat.name == "README.md":
+                continue
+            lines = feat.read_text(encoding="utf-8").splitlines()
+            h1_count = sum(1 for line in lines if line.startswith("# "))
+            h2s = [line for line in lines if line.startswith("## ")]
+            expected_h2 = ["## Sub-features", "## How to get to it (user POV)",
+                           "## Driving it with hermes.exe", "## Gotchas"]
+            if h1_count != 1 or h2s != expected_h2:
+                _fail(problems, f"feature file contract broken: {feat.name}: h1={h1_count} h2={h2s}")
+            body = "\n".join(lines)
+            if "Preconditions:" not in body or "- **" not in body:
+                _fail(problems, f"feature drive section lacks Preconditions/labeled bullets: {feat.name}")
+
     if problems:
         for p in problems:
             print(f"check_docs: ERROR: {p}", file=sys.stderr)

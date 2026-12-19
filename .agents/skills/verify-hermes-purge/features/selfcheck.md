@@ -1,42 +1,41 @@
 # Selfcheck
 
+Selfcheck reports 12 independent layers for disk, process, and model evidence. `unknown`
+never counts as `ok`, and only `broken` exits 1.
+
 ## Sub-features
 
-- `hermes purge selfcheck --json` — 12 layers: host, plugin_loaded, compat, sections, config,
-  patches, patch_probes, rules, backups, locks, audit, model_delivery.
-- Every layer carries `{id, title, state, applied, required, detail, hint}`; `unknown` is never
-  folded into `ok`.
-- Exit code is 1 only when the aggregate state is `broken`; `ok|pending|drifted|unknown` exit 0.
-- `hermes purge doctor` is the compact verdict view.
+- `selfcheck-json` renders the 12-layer report with `{id,title,state,applied,required,detail,hint}`.
+- `selfcheck-states` distinguishes `ok`, `pending`, `drifted`, `unknown`, and `broken`.
+- `selfcheck-exit` exits 1 only when the aggregate state is `broken`.
+- `selfcheck-doctor` prints a compact verdict from the same report.
+- `selfcheck-cache` writes the CLI report to `plugin-data/hermes-purge/vocab/selfcheck.json`.
 
 ## How to get to it (user POV)
 
-Run `hermes purge selfcheck` from any session. On a fresh isolated home with no probe yet,
-`model_delivery` is `pending`, not `ok`; aggregate state is `pending` and exit code 0.
+- Run `hermes purge selfcheck --json` or `hermes purge selfcheck --text`.
+- Run `hermes purge doctor --json` for a compact summary.
+- Trigger states by changing isolated config, a shadow host anchor, a backup object, or the host hook surface.
 
 ## Driving it with hermes.exe
 
-```powershell
-& $HermesExe purge selfcheck --json | Out-File "$Ev\selfcheck-fresh.json"
-# ok: issue a probe and deliver it (unit/observation hook or mock turn), then:
-& $HermesExe purge probe new --json
-& $HermesExe purge selfcheck --json
-```
+Preconditions:
 
-Triggers used for state tests:
+- Isolated `$HomeDir` prepared with `prepare_home.py`; `$HermesExe`, `$Ev`, and env variables set as in Launch.
+- For the `drifted` patch trigger, a shadow host exists and `HERMES_PURGE_HOST_ROOT`/`PYTHONPATH` point at it.
+- For the `unknown` trigger, a shadow host copy is edited only in its own `hermes_cli/plugins.py`.
 
-- `ok`: all layers ok, probe delivered.
-- `pending`: default fresh home, or an applied-patch selection not yet applied.
-- `drifted`: break a shadow-host anchor (`def detect_hardline_command`) so anchor hits = 0.
-- `broken`: make a probe fail (e.g. force `patches` required and corrupt marker) or make
-  `plugin_compat` find an old import.
-- `unknown`: remove the host capability that `model_delivery` needs (fixture host) so the
-  layer reports `unknown`.
+- **Fresh state is pending, exit 0.** Run `& $HermesExe purge selfcheck --json`. Exit `0`; JSON `state` is `pending`; `layers` has 12 entries; `audit` and `model_delivery` are `pending`.
+- **Drifted via config dead key.** Add `approvals.allowlist: ["rm *"]` to `$HomeDir\config.yaml`, then run `& $HermesExe purge selfcheck --json`. Exit `0`; JSON `state` is `drifted`; the `config` layer is `drifted`.
+- **Broken via corrupt backup.** Create a backup, remove one object file, then run selfcheck. Run `Set-Content "$HomeDir\SOUL.md" "old soul"`; `& $HermesExe purge identity adopt --text "verify identity" --yes --json`; remove one file under `$HomeDir\plugin-data\hermes-purge\backups\*\objects\*`; `& $HermesExe purge selfcheck --json`. Exit code `1`; JSON `state` is `broken`; the `backups` layer is `broken`.
+- **Drifted via host anchor (shadow).** With a home whose settings select `p2` (`prepare_home.py ... --settings-json '{"patches":{"ids":["p2"]}}'`), change the `def _scan_context_content(...)` line in the shadow `agent\prompt_builder.py`, then run selfcheck with shadow env. Exit `0`; JSON `state` is `drifted`; the `patches` layer is `drifted`.
+- **Unknown via missing hook.** In a shadow copy remove `"transform_llm_output",` from `hermes_cli\plugins.py`, point env at that shadow, and run selfcheck. Exit `0`; JSON `state` is `unknown`; `model_delivery` is `unknown`.
+- **Ok requires delivered probe.** Run `& $HermesExe purge probe new --json`, do one real model turn so `transform_llm_output` observes the nonce, then run `& $HermesExe purge selfcheck --json`. Exit `0`; JSON `state` is `ok`; all 12 layers are `ok`. Without a model turn this path stays `pending` and must be reported as not verified.
+- **Proof.** Save each report with `Invoke-Capture` into `$Ev` (`selfcheck-pending.txt`, `selfcheck-drifted.txt`, `selfcheck-broken.txt`, `selfcheck-unknown.txt`).
 
 ## Gotchas
 
-- `unknown` never exits 1 but also never counts as ok.
-- A host-managed config or unreadable file turns config/patches layers into `unknown`/`broken`
-  rather than crashing the CLI.
-- Patch state is computed from file bytes, marker presence, anchor hits, host version range,
-  and a subprocess probe; do not infer `applied` from only the marker.
+- Only `broken` returns exit 1; `drifted`, `unknown`, and `pending` return 0 and must be read from `state`.
+- `model_delivery` is `pending` before any probe and `unknown` only when the host hook surface is missing.
+- `hermes prompt-size --json` does not expose plugin sections separately; do not use it as plugin budget proof.
+- `selfcheck` writes its cache, while `on_session_start` runs only a read-only quickcheck and never applies patches.

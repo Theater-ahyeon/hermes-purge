@@ -1,41 +1,47 @@
-# Lifecycle (status / plan / apply / revert)
+# Lifecycle
+
+Operators inspect plugin state, preview a config plan, apply an explicit profile or patches,
+revert patches, and review backups and the audit trail. Every write requires `--yes` and is
+reported only after verification.
 
 ## Sub-features
 
-- `hermes purge status [--json]` — host fingerprint, plugin loaded, config mode, active rule, patch counts.
-- `hermes purge plan [--json] [--preset observe|authority]` — key-by-key config plan; `observe` is no-write.
-- `hermes purge apply [--dry-run] [--ids p1,p2] [--yes]` — apply explicit config profile and/or source patches.
-- `hermes purge revert [--ids ...] [--yes]` — inverse-replace patches with hash + probe verification.
-- `hermes purge backup list|verify|restore|prune` — content-addressed snapshots.
-- `hermes purge audit --limit N [--json]` — hash/count-only event trail.
+- `lifecycle-status` prints host fingerprint, rendered sections, inject source, rules, patches, and probe state.
+- `lifecycle-plan` previews config keys with `write` / `noop` / `explicit-keep` / `reject` actions.
+- `lifecycle-apply` applies a config preset and/or patch ids with snapshot + readback + probe.
+- `lifecycle-revert` inverse-replaces patches with hash and probe verification.
+- `lifecycle-backup` lists or verifies content-addressed snapshots.
+- `lifecycle-audit` tails hash/count-only audit events.
 
 ## How to get to it (user POV)
 
-The plugin registers `hermes purge` when enabled via `plugins.enabled`. An operator runs
-`hermes purge plan` to inspect, then `hermes purge apply --yes` to commit an explicit profile.
-No session start or hook applies anything automatically.
+- Run `hermes purge status --json` from any session with the plugin enabled.
+- Run `hermes purge plan --preset observe|authority --json` and review the entries before writing.
+- Run `hermes purge apply [--dry-run] [--ids p1,p5] [--preset …] --yes` only after reviewing.
+- Run `hermes purge revert --ids … --yes`, `hermes purge backup list --json`, `hermes purge audit --limit 20 --json`.
 
 ## Driving it with hermes.exe
 
-```powershell
-& $HermesExe purge plan --json
-& $HermesExe purge apply --dry-run --json
-& $HermesExe purge apply --ids p1 --yes
-& $HermesExe purge revert --ids p1 --yes
-& $HermesExe purge backup list --json
-& $HermesExe purge audit --limit 20 --json
-```
+Preconditions:
 
-Observable end state: `apply --dry-run` leaves the config sha256 unchanged; real `apply`
-changes only listed keys and succeeds only after readback + behavior probe; `revert` restores
-the snapshot and reports `verification.passed == true`; audit lines contain no command text
-or injection body.
+- `$HomeDir`, `$Ev`, `$HermesExe`, and environment variables are set as in Launch.
+- For apply/revert of `p1`, a shadow host is prepared and `$env:HERMES_PURGE_HOST_ROOT=$Shadow` plus `$env:PYTHONPATH="$Shadow;$env:PYTHONPATH"` are set.
+- No patch is currently applied to the target file.
+
+- **Status.** Confirm the plugin loaded. Run `& $HermesExe purge status --json`. Exit code `0`; JSON `plugin.loaded` is `true`; `host` shows `Hermes Agent v0.21.0`.
+- **Preview plan.** See what authority would change. Run `& $HermesExe purge plan --preset authority --json`. Exit `0`; `entries` include `write` keys and `approvals.deny` as `explicit-keep` (or `noop` when absent).
+- **Dry run changes nothing.** Hash config, run dry-run, hash again. Run `(Get-FileHash "$HomeDir\config.yaml" -Algorithm SHA256).Hash`, then `& $HermesExe purge apply --preset authority --dry-run --json`, then the hash again. JSON `status` is `dry_run`; both hashes match.
+- **Apply requires confirmation.** Run `& $HermesExe purge apply --ids p1 --json` without `--yes`. Exit code `3`; JSON `status` is `confirmation_required`; target file unchanged.
+- **Apply p1.** Run `& $HermesExe purge apply --ids p1 --yes --json`. Exit `0`; JSON `status` is `applied`; `patches.results[0].probe.ok` is `true`; `snapshot` is non-empty.
+- **Revert p1.** Run `& $HermesExe purge revert --ids p1 --yes --json`. Exit `0`; JSON `status` is `reverted`; `results[0].reference` is `pre_sha`; target sha256 matches the pre-apply hash.
+- **Backups.** Run `& $HermesExe purge backup list --json`. Exit `0`; `backups` contains the snapshot id from apply; `usage.total_bytes` > 0.
+- **Audit trail.** Run `& $HermesExe purge audit --limit 20 --json`. Exit `0`; events include `patch.apply` and `patch.revert`; no raw command text or patch source appears in the file.
+- **Proof.** Save each command with `Invoke-Capture` into `$Ev` (`status.txt`, `plan.txt`, `apply-dry-run.txt`, `apply-p1.txt`, `revert-p1.txt`, `backup-list.txt`, `audit.txt`) and keep `$Ev` after cleanup.
 
 ## Gotchas
 
-- Running `apply` without `--yes` is a confirmation-required exit 3.
-- A managed scope (`HERMES_MANAGED_DIR`) makes config writes fail closed.
-- Without `HERMES_PURGE_HOST_ROOT`, patches target the real install tree; use a shadow host
-  for verification.
-- `revert` with a deleted backup must report an error unless the recorded original hash is
-  available and matches after inverse replacement.
+- The host reserves `--profile` globally; use `--preset` for the config plan profile.
+- `apply`, `revert`, `backup restore`, `backup prune`, `identity adopt`, `uninstall`, and `reanchor apply` exit `3` without `--yes`.
+- Never run patch apply against the real host install; use a shadow host prepared by `prepare_home.py`.
+- `revert` refuses with `concurrent_modification` if the target changed since apply; inspect rather than forcing.
+- Audit never stores raw commands, injection bodies, or tokens; only hashes and counts.
